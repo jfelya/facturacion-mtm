@@ -83,8 +83,12 @@ STRINGS = {
         "dl_title": "Driverlogs generados",
         "dl_body": "Se generaron {n} driverlog(s) en:\n{root}\n\nSin plantilla (omitidos): {skipped}\nErrores: {errors}",
         "pdf_title": "PDFs generados",
-        "pdf_body": "Convertidos: {converted} · Días combinados: {merged} · Páginas: {pages}\n{root}\n\nErrores: {errors}",
+        "pdf_body": "Convertidos: {converted} · Días combinados: {merged} · Páginas: {pages}\n{root}\n\nSin combinar: {not_merged}\nErrores: {errors}",
         "pdf_report": "PDF: {converted} convertidos, {merged} días combinados, {pages} páginas, errores: {errors}",
+        "pdf_slow_title": "Word no responde",
+        "pdf_slow_body": ("La conversión lleva más de 2 minutos. Suele ser un .docx abierto o bloqueado.\n\n"
+                          "Cierra Word o el documento y espera; la app sigue respondiendo."),
+        "st_pdfs": "Generando PDFs…",
         "bulk_title": "BULK UPLOAD generados",
         "bulk_body": ("Se generaron {n} archivo(s) «BULK UPLOAD <fecha>.xlsx» en:\n{root}\n\n"
                       "Filas omitidas (sin driver / no facturar): {excluded}\nErrores: {errors}"),
@@ -98,6 +102,11 @@ STRINGS = {
         "pend_body": ("{n} viaje(s) siguen SIN driver asignado.\n\n"
                       "Puedes asignarlos en la pestaña 'Asignar driver' o exportar igual y completarlos a mano.\n\n"
                       "¿Exportar de todas formas?"),
+        "unrev_title": "Filas sin confirmar",
+        "unrev_body": ("Hay {n} fila(s) con driver sin confirmar: {suggested} sugeridas, "
+                       "{balanced} repartidas y {review} por revisar.\n\n"
+                       "Revísalas con el chip 'Por revisar' o exporta igual.\n\n"
+                       "¿Continuar?"),
         "help_title": "¿Qué archivos necesito?",
         "help_body": (
             "1) CLAIM DEL PORTAL (Paso 1)\n"
@@ -199,8 +208,12 @@ STRINGS = {
         "dl_title": "Driverlogs generated",
         "dl_body": "Generated {n} driverlog(s) in:\n{root}\n\nNo template (skipped): {skipped}\nErrors: {errors}",
         "pdf_title": "PDFs generated",
-        "pdf_body": "Converted: {converted} · Days merged: {merged} · Pages: {pages}\n{root}\n\nErrors: {errors}",
+        "pdf_body": "Converted: {converted} · Days merged: {merged} · Pages: {pages}\n{root}\n\nNot merged: {not_merged}\nErrors: {errors}",
         "pdf_report": "PDF: {converted} converted, {merged} days merged, {pages} pages, errors: {errors}",
+        "pdf_slow_title": "Word is not responding",
+        "pdf_slow_body": ("Conversion has taken over 2 minutes. Usually a .docx is open or locked.\n\n"
+                          "Close Word or the document and wait; the app stays responsive."),
+        "st_pdfs": "Generating PDFs…",
         "bulk_title": "BULK UPLOAD generated",
         "bulk_body": ("Generated {n} «BULK UPLOAD <date>.xlsx» file(s) in:\n{root}\n\n"
                       "Rows skipped (no driver / not billed): {excluded}\nErrors: {errors}"),
@@ -214,6 +227,11 @@ STRINGS = {
         "pend_body": ("{n} trip(s) still have NO driver assigned.\n\n"
                       "You can assign them in the 'Assign driver' tab or export anyway and finish them by hand.\n\n"
                       "Export anyway?"),
+        "unrev_title": "Unconfirmed rows",
+        "unrev_body": ("{n} row(s) have a driver that was not confirmed: {suggested} suggested, "
+                       "{balanced} reassigned, {review} to review.\n\n"
+                       "Check them with the 'To review' chip, or continue anyway.\n\n"
+                       "Continue?"),
         "help_title": "What files do I need?",
         "help_body": (
             "1) PORTAL CLAIM (Step 1)\n"

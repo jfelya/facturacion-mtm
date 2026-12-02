@@ -90,6 +90,9 @@ cualquier chat futuro tenga acceso.
     **`<día>\<día> merged.pdf`** con todos los drivers del día, en orden de número (10, 20, 220…).
     Necesita **Microsoft Word** instalado; si los PDF ya existen, solo combina.
 
+> **Aviso al exportar:** si quedan filas `SUGERIDO`, `BALANCEADO` o `REVISAR`, la app pregunta antes de
+> exportar Excel/CSV/driverlogs/BULK. Revísalas con el chip **“Por revisar”**.
+
 > **Idioma y tema:** arriba a la derecha hay dos botones — uno de **idioma** (bandera 🇻🇪/🇺🇸, español por defecto)
 > y uno de **tema** (sol/luna, **modo oscuro por defecto**). Un clic en cada uno y listo.
 >
@@ -119,7 +122,7 @@ python selftest.py                # mide precisión contra septiembre
 ### Opción C — tests y build
 ```powershell
 $py = "C:\Users\Fely\AppData\Local\Python\pythoncore-3.14-64\python.exe"
-& $py -m unittest discover -s tests -v   # 47 tests, fixtures sintéticas (no necesita data/)
+& $py -m unittest discover -s tests -v   # 48 tests, fixtures sintéticas (no necesita data/)
 $env:QT_QPA_PLATFORM="offscreen"
 & $py -m unittest discover -s tests_qt -v  # 6 tests de la UI
 & $py selftest.py                        # benchmark de septiembre

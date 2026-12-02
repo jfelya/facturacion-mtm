@@ -20,8 +20,9 @@ The user reviews the preview, confirms suggested drivers, and uploads the output
 
 - v4 audit/revamp: matching accuracy restored, already-billed rows skipped, export overwrite guarded,
   review flags visible, empty allowed-driver set fixed, dead code removed, tests added.
-- 47 engine `unittest` tests pass; 7 PySide6 UI tests pass (`tests_qt/`, offscreen).
-- September benchmark: `first_row_B` **46/70 exact (65.7%)** with the current default settings.
+- 48 engine `unittest` tests pass; 19 PySide6 UI tests pass (`tests_qt/`, offscreen).
+- September benchmark: `first_row_B` **41/70 exact (58.6%)** with balancing on; **46/70 (65.7%)**
+  with balancing off (matching only). The 3-trip cap redistributes driver assignments by design.
 - October batch: 81 claim rows, 9 summaries, 9 trip files; no matched row currently carries a
   `Facturado.` note, so the skip rule is exercised by synthetic tests and is ready for future batches.
 - **UI: PySide6 (64-bit only).** `app/ui_qt/` is the only UI; the Tk UI and the 32-bit build were
@@ -113,6 +114,8 @@ can count toward a driver's workload but do not become claim rows.
 ### Driverlog PDFs
 - **Generar PDFs** exports each `Docs\<day> <NUM>.docx` to `Docs\<day> <NUM>.pdf` (needs Microsoft Word)
   and writes one `<day> merged.pdf` in the day folder, ordered by driver number (numeric: 10, 20, 220…).
+- Runs in a background thread; the window stays usable. A day whose conversion failed is **not merged**
+  (avoids mixing old PDFs), and a 2-minute warning suggests a locked Word document.
 - Works from existing PDFs even when the DOCX is gone; already-up-to-date PDFs are not re-exported.
 
 ### Report
@@ -193,13 +196,14 @@ python run_app.py --cli "<claim.xlsx>" "data\base" --gen-driverlogs --driverlogs
 ```
 
 Excel and CSV export refuse to write over the source claim. A locked target file shows an error instead
-of crashing.
+of crashing. Excel, CSV, driverlogs and BULK ask before continuing when rows are still `SUGERIDO`,
+`BALANCEADO` or `REVISAR`, and when a trip has no driver.
 
 ## 9. Tests and build
 
 ```powershell
 $py = "C:\Users\Fely\AppData\Local\Python\pythoncore-3.14-64\python.exe"
-& $py -m unittest discover -s tests -v   # 47 engine tests, synthetic fixtures, no data/ needed
+& $py -m unittest discover -s tests -v   # 48 engine tests, synthetic fixtures, no data/ needed
 $env:QT_QPA_PLATFORM="offscreen"
 & $py -m unittest discover -s tests_qt -v # 7 Qt UI tests
 & $py selftest.py                        # September accuracy benchmark
@@ -211,7 +215,7 @@ build (~45 MB); `upx=False` is deliberate (UPX can break Qt DLLs). See
 `docs/PYSIDE6_UI_MIGRATION_ANALYSIS.md` for the full analysis.
 
 `tests/` uses stdlib `unittest` only. `selftest.py` is a benchmark, not a pass/fail gate; its current
-`first_row_B` result is 46/70 exact.
+`first_row_B` result is 41/70 exact with balancing on (46/70 with balancing off).
 
 The build script defaults to `C:\Users\Fely\AppData\Local\Python\pythoncore-3.14-64\python.exe`.
 If that path does not exist, pass `-Python <path>`.

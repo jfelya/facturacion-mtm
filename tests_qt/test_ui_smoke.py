@@ -128,15 +128,22 @@ class UiSmokeTests(unittest.TestCase):
     def test_window_has_app_icon(self):
         self.assertFalse(self.win.windowIcon().isNull())
 
+    def test_export_warns_about_unreviewed_rows(self):
+        self.win.state.result["claim"]["rows"][0]["flag"] = "sugerido"
+        out = self.root / "blocked.xlsx"
+        with patch("app.ui_qt.main_window.QFileDialog.getSaveFileName",
+                   return_value=(str(out), "")), \
+                patch("app.ui_qt.main_window.messages.yes_no", return_value=False) as ask:
+            self.win.export_excel()
+        self.assertTrue(ask.called)
+        self.assertFalse(out.exists())
+
     def test_generate_pdfs_reports_merge(self):
-        days = self.root / "days"
-        days.mkdir()
-        self.win.state.days_root = str(days)
+        self.win._pdf_root = str(self.root)
         fake = {"converted": 2, "skipped": 0, "merged": 1, "pages": 2,
-                "merged_files": [], "errors": []}
-        with patch("app.ui_qt.main_window.process_days", return_value=fake), \
-                patch("app.ui_qt.main_window.messages.info") as info:
-            self.win.generate_pdfs()
+                "merged_files": [], "not_merged": [], "errors": []}
+        with patch("app.ui_qt.main_window.messages.info") as info:
+            self.win._on_pdfs_done(fake)
         self.assertTrue(info.called)
         self.assertIn("PDFs generados", info.call_args.args[1])
 

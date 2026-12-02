@@ -209,7 +209,7 @@ def _balance_drivers(claim, drivers, stats, review):
                 src_rows = [r for r in rows if r.get("driver") == src and _can_balance(r)]
                 if not src_rows:
                     review.append(f"REPARTO BLOQUEADO {date} {src}: {counts[src]} viajes, "
-                                  f"todos con match/nota/preferencia (no se mueven)")
+                                  f"no hay driver libre del mismo condado bajo la meta (no se mueven)")
                     continue
                 # move the most "flexible" trip: not pinned by a manual note, most recent first
                 src_rows.sort(key=lambda r: (1 if r.get("note_drv") else 0, -(r.get("row") or 0)))

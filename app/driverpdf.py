@@ -167,20 +167,27 @@ def process_days(days_root, convert=None):
 def _process_days(days, convert):
     converted = skipped = merged = pages = 0
     merged_files = []
+    not_merged = []
     errors = []
     for day_dir in days:
         day = convert_day(day_dir, convert=convert)
         converted += day["converted"]
         skipped += day["skipped"]
         errors.extend({"day": day_dir.name, **e} for e in day["errors"])
+        if day["errors"]:
+            # never merge a day with a failed export: the old PDF would be stale
+            not_merged.append(day_dir.name)
+            continue
         try:
             result = merge_day(day_dir)
         except Exception as exc:  # noqa: BLE001
             errors.append({"day": day_dir.name, "file": "merge", "error": f"{type(exc).__name__}: {exc}"})
+            not_merged.append(day_dir.name)
             continue
         if result:
             merged += 1
             pages += result["pages"]
             merged_files.append(result["path"])
     return {"converted": converted, "skipped": skipped, "merged": merged,
-            "pages": pages, "merged_files": merged_files, "errors": errors}
+            "pages": pages, "merged_files": merged_files, "not_merged": not_merged,
+            "errors": errors}

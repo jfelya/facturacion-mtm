@@ -1,7 +1,7 @@
 """Main PySide6 window for Facturación MTM."""
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QThread
+from PySide6.QtCore import QSize, Qt, QThread, QTimer
 from PySide6.QtGui import QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -32,7 +32,6 @@ from PySide6.QtWidgets import (
 
 from ..bulk import generate_bulks, report_lines as bulk_lines
 from ..driverlogs import generate_driverlogs, report_lines as driverlog_lines
-from ..driverpdf import DriverPdfError, process_days
 from ..pipeline import run_job, scan_sources
 from ..report import report_text, write_report_csv
 from ..status import status_of
@@ -55,12 +54,14 @@ from .view_model import (
     default_export_name,
     pending_rows,
     row_key,
+    unreviewed_rows,
 )
 from .widgets.detail_drawer import DetailDrawer
 from .widgets.path_picker import PathPicker
 from .widgets.status_dot import StatusDot
 from .widgets.summary_strip import SummaryStrip
 from .workers.job_worker import JobWorker
+from .workers.pdf_worker import PdfWorker
 
 
 class MainWindow(QMainWindow):
@@ -71,6 +72,12 @@ class MainWindow(QMainWindow):
         self.state = AppState()
         self._thread = None
         self._worker = None
+        self._pdf_thread = None
+        self._pdf_worker = None
+        self._pdf_warned = False
+        self._pdf_timer = QTimer(self)
+        self._pdf_timer.setSingleShot(True)
+        self._pdf_timer.timeout.connect(self._pdf_slow)
         self._selected_row = None
         self._shortcuts = []
 
@@ -737,12 +744,23 @@ class MainWindow(QMainWindow):
             self.state.days_root = path
 
     # ------------------------------------------------------------------ exports
+    def _confirm_unreviewed(self):
+        rows = unreviewed_rows(self.state.result["claim"]["rows"])
+        if not rows:
+            return True
+        by_status = counts(rows)
+        return messages.yes_no(self, self.state.t("unrev_title"), self.state.t(
+            "unrev_body", n=len(rows), suggested=by_status.get("SUGERIDO", 0),
+            balanced=by_status.get("BALANCEADO", 0), review=by_status.get("REVISAR", 0)))
+
     def export_excel(self):
         if not self.state.result:
             return
         pending = pending_rows(self.state.result["claim"]["rows"])
         if pending and not messages.yes_no(
                 self, self.state.t("pend_title"), self.state.t("pend_body", n=len(pending))):
+            return
+        if not self._confirm_unreviewed():
             return
         default = default_export_name(self.state.result)
         path, _ = QFileDialog.getSaveFileName(
@@ -759,6 +777,8 @@ class MainWindow(QMainWindow):
 
     def save_csv(self):
         if not self.state.result:
+            return
+        if not self._confirm_unreviewed():
             return
         default = default_csv_name(self.state.result)
         path, _ = QFileDialog.getSaveFileName(
@@ -784,6 +804,8 @@ class MainWindow(QMainWindow):
         if not root or not Path(root).is_dir():
             messages.error(self, self.state.t("err_title"), self.state.t("err_daysroot"))
             return
+        if not self._confirm_unreviewed():
+            return
         try:
             result = generate_driverlogs(self.state.result["claim"]["rows"], templates, root)
         except Exception as exc:  # noqa: BLE001
@@ -796,24 +818,58 @@ class MainWindow(QMainWindow):
             skipped=len(result["skipped"]), errors=len(result["errors"])))
 
     def generate_pdfs(self):
+        if self._pdf_thread is not None and self._pdf_thread.isRunning():
+            return
         root = self.state.days_root.strip() or self.state.sources_folder.strip()
         if not root or not Path(root).is_dir():
             messages.error(self, self.state.t("err_title"), self.state.t("err_daysroot"))
             return
-        try:
-            result = process_days(root)
-        except DriverPdfError as exc:
-            messages.error(self, self.state.t("err_title"), str(exc))
-            return
-        except Exception as exc:  # noqa: BLE001
-            messages.error(self, self.state.t("err_title"), f"{type(exc).__name__}: {exc}")
-            return
+        self._set_busy(True)
+        self.status_label.setText(self.state.t("st_pdfs"))
+        self.status_dot.set_color("#4C8DFF")
+        self._pdf_warned = False
+
+        thread = QThread(self)
+        worker = PdfWorker(root)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.finished.connect(self._on_pdfs_done)
+        worker.failed.connect(self._on_pdfs_failed)
+        worker.finished.connect(thread.quit)
+        worker.failed.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(self._pdf_thread_finished)
+        self._pdf_thread = thread
+        self._pdf_worker = worker
+        self._pdf_root = root
+        thread.start()
+        self._pdf_timer.start(120000)
+
+    def _on_pdfs_done(self, result):
+        self._set_busy(False)
         self.report.appendPlainText("\n\n" + self.state.t(
             "pdf_report", converted=result["converted"], merged=result["merged"],
             pages=result["pages"], errors=len(result["errors"])))
         messages.info(self, self.state.t("pdf_title"), self.state.t(
             "pdf_body", converted=result["converted"], merged=result["merged"],
-            pages=result["pages"], errors=len(result["errors"]), root=root))
+            pages=result["pages"], errors=len(result["errors"]),
+            not_merged=len(result.get("not_merged", [])), root=self._pdf_root))
+
+    def _on_pdfs_failed(self, message):
+        self._set_busy(False)
+        self._show_error(message)
+
+    def _pdf_thread_finished(self):
+        self._pdf_timer.stop()
+        self._pdf_thread = None
+        self._pdf_worker = None
+
+    def _pdf_slow(self):
+        if self._pdf_thread is None or not self._pdf_thread.isRunning() or self._pdf_warned:
+            return
+        self._pdf_warned = True
+        messages.info(self, self.state.t("pdf_slow_title"), self.state.t("pdf_slow_body"))
 
     def generate_bulk(self):
         if not self.state.result:
@@ -821,6 +877,8 @@ class MainWindow(QMainWindow):
         root = self.state.days_root.strip() or self.state.sources_folder.strip()
         if not root or not Path(root).is_dir():
             messages.error(self, self.state.t("err_title"), self.state.t("err_daysroot"))
+            return
+        if not self._confirm_unreviewed():
             return
         try:
             result = generate_bulks(self.state.result["claim"]["rows"], root)
@@ -842,7 +900,9 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ close
     def closeEvent(self, event):
-        if self._thread is not None and self._thread.isRunning():
+        running = ((self._thread is not None and self._thread.isRunning())
+                   or (self._pdf_thread is not None and self._pdf_thread.isRunning()))
+        if running:
             messages.info(self, self.state.t("busy_close_title"),
                           self.state.t("busy_close_body"))
             event.ignore()

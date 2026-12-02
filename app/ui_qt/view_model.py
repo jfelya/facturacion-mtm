@@ -42,6 +42,13 @@ def pending_rows(rows):
     return [r for r in rows if not r.get("driver") and r.get("flag") not in ("nofacturar", "facturado")]
 
 
+UNREVIEWED = ("SUGERIDO", "BALANCEADO", "REVISAR")
+
+
+def unreviewed_rows(rows):
+    return [r for r in rows if r.get("driver") and status_of(r) in UNREVIEWED]
+
+
 def default_export_name(result):
     src = Path(result["claim_path"])
     return src.with_name(src.stem + " FILLED.xlsx")

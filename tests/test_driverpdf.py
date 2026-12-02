@@ -40,6 +40,22 @@ class DriverPdfTests(unittest.TestCase):
             (day / "Docs").mkdir(parents=True)
             self.assertIsNone(merge_day(day))
 
+    def test_process_days_does_not_merge_a_day_with_failed_conversion(self):
+        from app.driverpdf import DriverPdfError
+
+        def failing_convert(docx, pdf):
+            raise DriverPdfError("locked")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            docs = root / "10-07" / "Docs"
+            docs.mkdir(parents=True)
+            (docs / "10-07 10.docx").write_bytes(b"x")
+            result = process_days(root, convert=failing_convert)
+            self.assertEqual(result["merged"], 0)
+            self.assertEqual(result["not_merged"], ["10-07"])
+            self.assertFalse((root / "10-07" / "10-07 merged.pdf").exists())
+
     def test_process_days_converts_and_merges(self):
         def fake_convert(docx, pdf):
             _blank(pdf, driver_number(docx))
